@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Windows 11 React Edition</title>
+    
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* --- CSS STYLES (THEME & LAYOUT) --- */
+        :root {
+            --bg-light: #f3f3f3;
+            --mica: rgba(255, 255, 255, 0.9);
+            --acrylic: rgba(243, 243, 243, 0.75);
+            --accent: #0078d4;
+            --border: 1px solid rgba(0,0,0,0.08);
+            --shadow-win: 0 10px 40px rgba(0,0,0,0.25), 0 0 0 1px rgba(255,255,255,0.3);
+            --font: 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+            --anim: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: #000; overflow: hidden; font-family: var(--font);
+            touch-action: none;
+        }
+
+        /* Utility */
+        .flex { display: flex; align-items: center; }
+        .col { flex-direction: column; }
+        .center { justify-content: center; align-items: center; }
+        .fill { width: 100%; height: 100%; }
+        .pointer { cursor: pointer; }
+        .hidden { display: none !important; }
+
+        /* Materials */
+        .mica { background: var(--mica); backdrop-filter: blur(50px); border: var(--border); box-shadow: var(--shadow-win); }
+        .acrylic { background: var(--acrylic); backdrop-filter: blur(30px); border-top: 1px solid rgba(255,255,255,0.5); }
+
+        /* Screens */
+        .screen { position: absolute; inset: 0; transition: 0.5s; z-index: 10; background: #000; color: white; }
+        .desktop { background: url('https://cdn.discordapp.com/attachments/1343151926380073074/1462387938276147253/windows-11-blue-stock-white-background-light-official-3840x2160-5616.jpg?ex=696e0266&is=696cb0e6&hm=1f8175fb44c823b72deba26f26c709029f7c3e033bef32bf626c5eb279fd62b9&') center/cover; }
+        
+        /* Window System */
+        .window { 
+            position: absolute; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden;
+            transition: width 0.2s, height 0.2s, transform 0.2s, opacity 0.2s;
+        }
+        .window.dragging { transition: none; box-shadow: 0 25px 80px rgba(0,0,0,0.3); z-index: 9999 !important; }
+        .title-bar { height: 40px; background: rgba(255,255,255,0.4); justify-content: space-between; padding-left: 12px; }
+        .win-btn { width: 46px; height: 100%; display: flex; center; font-size: 12px; transition: 0.2s; }
+        .win-btn:hover { background: rgba(0,0,0,0.05); }
+        .win-btn.close:hover { background: #c42b1c; color: white; }
+
+        /* Task Manager Specifics */
+        .tm-container { display: flex; height: 100%; background: #f9f9f9; }
+        .tm-sidebar { width: 220px; background: rgba(255,255,255,0.5); padding: 10px; display: flex; flex-direction: column; gap: 5px; border-right: var(--border); transition: 0.2s; }
+        .tm-sidebar.collapsed { width: 50px; }
+        .tm-tab { padding: 8px 10px; border-radius: 4px; display: flex; align-items: center; gap: 12px; color: #444; font-size: 13px; }
+        .tm-tab:hover { background: rgba(0,0,0,0.05); }
+        .tm-tab.active { background: #fff; color: var(--accent); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .tm-tab.active::before { content:''; position:absolute; left:0; height:16px; width:3px; background:var(--accent); border-radius:2px; }
+        
+        .tm-content { flex: 1; padding: 0; display: flex; flex-direction: column; background: #fff; }
+        .tm-header { padding: 15px 20px; border-bottom: var(--border); justify-content: space-between; font-size: 18px; font-weight: 600; }
+        .tm-list-header { display: grid; grid-template-columns: 4fr 1fr 1fr 1fr; padding: 8px 20px; border-bottom: 1px solid #eee; font-size: 11px; color: #666; }
+        .tm-row { display: grid; grid-template-columns: 4fr 1fr 1fr 1fr; padding: 10px 20px; border-bottom: 1px solid #f5f5f5; font-size: 13px; align-items: center; }
+        .tm-row:hover { background: #fbfbfb; }
+        .tm-row.selected { background: #e0f2ff; }
+        
+        /* Performance Graph */
+        .perf-grid { display: grid; grid-template-columns: 100px 1fr; gap: 20px; padding: 20px; height: 100%; }
+        .perf-thumb { padding: 10px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 10px; cursor: pointer; }
+        .perf-thumb.active { border-color: var(--accent); background: #f0f8ff; }
+        .graph-box { border: 1px solid #eee; border-radius: 4px; position: relative; overflow: hidden; background: #fafafa; }
+        .graph-line { position: absolute; bottom: 0; left: 0; height: 100%; background: linear-gradient(90deg, transparent 50%, var(--accent) 100%); opacity: 0.2; width: 100%; animation: slide 2s infinite linear; }
+        @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(0%); } }
+
+        /* Taskbar */
+        .taskbar { position: fixed; bottom: 0; width: 100%; height: 48px; z-index: 5000; display: flex; center; }
+        .tb-icon { 
+            width: 40px; height: 40px; border-radius: 4px; margin: 0 4px; display: flex; center; position: relative; transition: 0.2s; 
+        }
+        .tb-icon:hover { background: rgba(255,255,255,0.5); transform: translateY(-2px); }
+        .tb-icon:active { transform: scale(0.9); }
+        .tb-icon.open::after { content:''; position: absolute; bottom: 3px; width: 6px; height: 3px; background: #888; border-radius: 2px; }
+        .tb-icon.active::after { width: 16px; background: var(--accent); transition: 0.3s; }
+        .tb-icon img, .tb-icon svg { width: 24px; pointer-events: none; }
+
+        /* Start Menu */
+        .start-menu { 
+            position: fixed; bottom: 60px; width: 640px; height: 600px; border-radius: 8px; z-index: 5001; 
+            padding: 30px; transition: 0.3s var(--anim); border: var(--border);
+        }
+        .app-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px; margin-top: 20px; }
+        .start-item { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: 4px; transition: 0.2s; }
+        .start-item:hover { background: rgba(255,255,255,0.5); }
+
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- ICONS (SVG Strings) ---
+        const ICONS = {
+            explorer: <svg viewBox="0 0 24 24" className="fill"><path fill="#E8B931" d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/></svg>,
+            taskmgr: <svg viewBox="0 0 24 24" className="fill"><path fill="#009e49" d="M3 3h18v18H3V3zm2 2v14h14V5H5zm2 2h10v2H7V7zm0 4h10v2H7v-2zm0 4h7v2H7v-2z"/></svg>,
+            notepad: <img src="https://cdn.discordapp.com/attachments/1343151926380073074/1462389741059309630/1000197500-removebg-preview.png?ex=696e0414&is=696cb294&hm=8e69402932b9212641acac77261c43ed1e0d3aff2827c760de1f648bcfed9a56&" />,
+            snip: <svg viewBox="0 0 24 24" className="fill"><path fill="#e81123" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>,
+            start: <img src="https://cdn.discordapp.com/attachments/1343151926380073074/1462387761133785182/windows-11-start_icon_by_yukeguy_den2qqs-375w-2x.jpg?ex=696e023c&is=696cb0e6&hm=991256c52bee88cb735053f3f934fd2362f98f1dcad4dca15540458f4b5f189b&" style={{mixBlendMode:'multiply'}}/>
+        };
+
+        // --- HOOK: GLOBAL DRAG ---
+        const useDraggable = (ref, isMaximized) => {
+            const [pos, setPos] = useState({ x: 100, y: 50 });
+            const [dragging, setDragging] = useState(false);
+            const offset = useRef({ x: 0, y: 0 });
+
+            const handlePointerDown = (e) => {
+                if (isMaximized || e.target.closest('.win-controls') || e.target.closest('.tab-close')) return;
+                setDragging(true);
+                e.target.setPointerCapture(e.pointerId);
+                const rect = ref.current.getBoundingClientRect();
+                offset.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            };
+
+            const handlePointerMove = (e) => {
+                if (!dragging) return;
+                setPos({ x: e.clientX - offset.current.x, y: e.clientY - offset.current.y });
+            };
+
+            const handlePointerUp = (e) => {
+                setDragging(false);
+                e.target.releasePointerCapture(e.pointerId);
+            };
+
+            return { pos, dragging, handlers: { onPointerDown: handlePointerDown, onPointerMove: handlePointerMove, onPointerUp: handlePointerUp } };
+        };
+
+        // --- APP: TASK MANAGER ---
+        const TaskManager = ({ openApps, onCloseApp }) => {
+            const [activeTab, setActiveTab] = useState('processes');
+            const [selectedId, setSelectedId] = useState(null);
+            const [menuCollapsed, setMenuCollapsed] = useState(false);
+
+            // Tab Content Renderer
+            const renderContent = () => {
+                switch(activeTab) {
+                    case 'processes':
+                        return (
+                            <>
+                                <div className="tm-header flex">
+                                    <span>Processes</span>
+                                    <button 
+                                        className="win-btn" 
+                                        style={{width:'auto', padding:'0 15px', background: selectedId ? '#0078d4':'#f0f0f0', color: selectedId?'#fff':'#aaa', borderRadius:4}}
+                                        onClick={() => selectedId && onCloseApp(selectedId)}
+                                    >End Task</button>
+                                </div>
+                                <div className="tm-list-header"><span>Name</span><span>Status</span><span>CPU</span><span>Memory</span></div>
+                                <div style={{overflowY:'auto', flex:1}}>
+                                    {openApps.map(app => (
+                                        <div key={app.id} className={`tm-row ${selectedId === app.id ? 'selected' : ''}`} onClick={() => setSelectedId(app.id)}>
+                                            <span className="flex" style={{gap:10}}>{ICONS[app.type]} {app.title}</span>
+                                            <span>Running</span>
+                                            <span style={{color:'var(--accent)'}}>{Math.floor(Math.random()*10)}%</span>
+                                            <span>{Math.floor(Math.random()*200 + 50)} MB</span>
+                                        </div>
+                                    ))}
+                                    <div className="tm-row"><span>System</span><span>Service</span><span>1%</span><span>85 MB</span></div>
+                                    <div className="tm-row"><span>Desktop Window Manager</span><span>Service</span><span>3%</span><span>120 MB</span></div>
+                                </div>
+                            </>
+                        );
+                    case 'performance':
+                        return (
+                            <div className="perf-grid">
+                                <div>
+                                    <div className="perf-thumb active"><strong>CPU</strong><br/><small>12% 2.40 GHz</small></div>
+                                    <div className="perf-thumb"><strong>Memory</strong><br/><small>4.2 GB / 16 GB</small></div>
+                                    <div className="perf-thumb"><strong>Disk</strong><br/><small>1% SSD</small></div>
+                                    <div className="perf-thumb"><strong>Wi-Fi</strong><br/><small>S: 12 Kbps R: 400 Kbps</small></div>
+                                </div>
+                                <div className="graph-box">
+                                    <div style={{padding:10, borderBottom:'1px solid #eee'}}><strong>CPU Usage</strong></div>
+                                    <div className="graph-line"></div>
+                                    <div style={{position:'absolute', bottom:10, left:10, fontSize:12, color:'#666'}}>60 seconds</div>
+                                </div>
+                            </div>
+                        );
+                    case 'startup':
+                        return (
+                            <div style={{padding:20}}>
+                                <h3>Startup Apps</h3>
+                                <div className="tm-row"><span>Cortana</span><span>Disabled</span><span>None</span></div>
+                                <div className="tm-row"><span>Microsoft Edge</span><span>Enabled</span><span>High</span></div>
+                                <div className="tm-row"><span>OneDrive</span><span>Enabled</span><span>High</span></div>
+                            </div>
+                        );
+                    default: return <div>Under Construction</div>;
+                }
+            };
+
+            return (
+                <div className="tm-container">
+                    <div className={`tm-sidebar ${menuCollapsed ? 'collapsed' : ''}`}>
+                        <div className="tm-tab" onClick={() => setMenuCollapsed(!menuCollapsed)}><i className="fa-solid fa-bars"></i> {!menuCollapsed && "Menu"}</div>
+                        <div className={`tm-tab ${activeTab === 'processes' ? 'active' : ''}`} onClick={() => setActiveTab('processes')}><i className="fa-solid fa-list-check"></i> {!menuCollapsed && "Processes"}</div>
+                        <div className={`tm-tab ${activeTab === 'performance' ? 'active' : ''}`} onClick={() => setActiveTab('performance')}><i className="fa-solid fa-bolt"></i> {!menuCollapsed && "Performance"}</div>
+                        <div className={`tm-tab ${activeTab === 'history' ? 'active' : ''}`} onClick={() => setActiveTab('history')}><i className="fa-solid fa-clock-rotate-left"></i> {!menuCollapsed && "App History"}</div>
+                        <div className={`tm-tab ${activeTab === 'startup' ? 'active' : ''}`} onClick={() => setActiveTab('startup')}><i className="fa-solid fa-gauge-high"></i> {!menuCollapsed && "Startup"}</div>
+                    </div>
+                    <div className="tm-content">
+                        {renderContent()}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- APP: FILE EXPLORER ---
+        const FileExplorer = () => (
+            <div className="fill flex col">
+                <div className="flex" style={{padding:'5px 10px', background:'#fff', borderBottom:'1px solid #eee', gap:15}}>
+                    <div className="pointer" style={{color:'#0078d4'}}><b>＋ New</b></div>
+                    <div style={{width:1, height:15, background:'#ccc'}}></div>
+                    <div className="pointer">✂️</div> <div className="pointer">📄</div> <div className="pointer">📋</div> <div className="pointer">🗑️</div>
+                </div>
+                <div className="flex" style={{padding:'5px 10px', background:'#fff', borderBottom:'1px solid #eee', gap:10}}>
+                    <div style={{flex:1, background:'#f3f3f3', padding:'3px 10px', borderRadius:4, fontSize:12}}>↑ Home > Desktop</div>
+                    <div style={{width:200, background:'#f3f3f3', padding:'3px 10px', borderRadius:4, fontSize:12}}>🔍 Search</div>
+                </div>
+                <div className="flex" style={{flex:1, background:'#fff'}}>
+                    <div style={{width:180, borderRight:'1px solid #eee', padding:10, fontSize:13}}>
+                        <div style={{padding:8, background:'#e5f3ff', color:'#0078d4', borderRadius:4}}>Home</div>
+                        <div style={{padding:8}}>Desktop</div>
+                        <div style={{padding:8}}>Downloads</div>
+                        <div style={{padding:8}}>Documents</div>
+                        <div style={{padding:8}}>Pictures</div>
+                    </div>
+                    <div style={{flex:1, padding:10, display:'grid', gridTemplateColumns:'repeat(auto-fill, 90px)', gap:10, alignContent:'start'}}>
+                        <div className="col center pointer" style={{padding:10}}>
+                            <img src="https://cdn.jsdelivr.net/npm/@fluentui/svg-icons/icons/folder_24_filled.svg" width="40" style={{filter:'drop-shadow(0 2px 4px #E8B931)', fill:'#E8B931'}} />
+                            <span style={{fontSize:12, marginTop:5}}>Work</span>
+                        </div>
+                        <div className="col center pointer" style={{padding:10}}>
+                            <img src="https://cdn.jsdelivr.net/npm/@fluentui/svg-icons/icons/document_pdf_24_regular.svg" width="40" style={{fill:'#c42b1c'}} />
+                            <span style={{fontSize:12, marginTop:5}}>Resume.pdf</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+
+        // --- WINDOW WRAPPER ---
+        const Window = ({ app, onClose, onFocus, isFocused, openApps }) => {
+            const winRef = useRef(null);
+            const [maximized, setMaximized] = useState(false);
+            const { pos, dragging, handlers } = useDraggable(winRef, maximized);
+
+            const renderApp = () => {
+                switch(app.type) {
+                    case 'taskmgr': return <TaskManager openApps={openApps} onCloseApp={onClose} />;
+                    case 'explorer': return <FileExplorer />;
+                    case 'notepad': return <textarea className="fill" style={{border:'none', padding:20, fontFamily:'monospace', resize:'none', outline:'none'}} placeholder="Type something..."></textarea>;
+                    default: return <div className="fill center flex">Content</div>;
+                }
+            };
+
+            if (app.minimized) return null;
+
+            return (
+                <div 
+                    ref={winRef}
+                    className={`window mica ${dragging ? 'dragging' : ''} ${maximized ? 'maximized' : ''}`}
+                    style={{ 
+                        left: maximized ? 0 : pos.x, 
+                        top: maximized ? 0 : pos.y,
+                        zIndex: isFocused ? 100 : 10,
+                        width: maximized ? '100%' : app.width || 800,
+                        height: maximized ? '100%' : app.height || 550
+                    }}
+                    onPointerDown={onFocus}
+                >
+                    <div className="title-bar flex" {...handlers}>
+                        <div className="flex" style={{gap:10, fontSize:12}}>
+                            <span className="icon-box" style={{width:16}}>{ICONS[app.type]}</span> 
+                            {app.title}
+                        </div>
+                        <div className="win-controls">
+                            <div className="win-btn" onClick={() => app.onMinimize(app.id)}>─</div>
+                            <div className="win-btn" onClick={() => setMaximized(!maximized)}>□</div>
+                            <div className="win-btn close" onClick={() => onClose(app.id)}>✕</div>
+                        </div>
+                    </div>
+                    <div className="fill" style={{overflow:'hidden'}}>
+                        {renderApp()}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- MAIN APP COMPONENT ---
+        const App = () => {
+            const [bootState, setBootState] = useState('select'); // select, boot, login, desktop
+            const [apps, setApps] = useState([]);
+            const [startOpen, setStartOpen] = useState(false);
+            const [focusedId, setFocusedId] = useState(null);
+
+            // Clock Logic
+            const [time, setTime] = useState(new Date());
+            useEffect(() => {
+                const timer = setInterval(() => setTime(new Date()), 1000);
+                return () => clearInterval(timer);
+            }, []);
+
+            // App Management
+            const openApp = (type) => {
+                setStartOpen(false);
+                const existing = apps.find(a => a.type === type);
+                if (existing) {
+                    setApps(apps.map(a => a.id === existing.id ? { ...a, minimized: false } : a));
+                    setFocusedId(existing.id);
+                    return;
+                }
+                
+                const newApp = {
+                    id: Date.now(),
+                    type,
+                    title: type === 'explorer' ? 'File Explorer' : type === 'taskmgr' ? 'Task Manager' : type === 'notepad' ? 'Untitled - Notepad' : 'App',
+                    minimized: false
+                };
+                setApps([...apps, newApp]);
+                setFocusedId(newApp.id);
+            };
+
+            const closeApp = (id) => {
+                setApps(apps.filter(a => a.id !== id));
+                if (focusedId === id) setFocusedId(null);
+            };
+
+            const minimizeApp = (id) => {
+                setApps(apps.map(a => a.id === id ? { ...a, minimized: true } : a));
+                setFocusedId(null);
+            };
+
+            // RENDER: Boot & Login
+            if (bootState === 'select') return (
+                <div id="device-select" className="flex center col">
+                    <h2>Select Mode</h2>
+                    <div className="flex">
+                        <div className="dev-card" onClick={() => setBootState('boot')}>📱 Mobile<br/><small>Touch</small></div>
+                        <div className="dev-card" onClick={() => setBootState('boot')}>💻 Desktop<br/><small>Mouse</small></div>
+                    </div>
+                </div>
+            );
+
+            if (bootState === 'boot') {
+                setTimeout(() => setBootState('login'), 2500);
+                return (
+                    <div id="boot-screen" className="flex center col">
+                        <img src="https://cdn.discordapp.com/attachments/1343151926380073074/1462383780277911680/windows-11-icon-seeklogo.png?ex=696dfe86&is=696cad06&hm=301f6d26f56332ab77bd12ae728e9e855d3bff5dc443cd350abc4e0e5dbae4a8&" className="boot-logo"/>
+                        <div className="loader"><div className="dot" style={{top:0,left:22}}></div><div className="dot" style={{bottom:0,left:22}}></div></div>
+                    </div>
+                );
+            }
+
+            if (bootState === 'login') return (
+                <div id="login-screen" className="flex center col">
+                    <img src="https://cdn.discordapp.com/attachments/1343151926380073074/1462385816981737585/images.png?ex=696e006c&is=696caeec&hm=05dc5041acd79c1d6453dfcaa177feb8d03eefcdf5c24fc4d316e6ab02577728&" className="avatar"/>
+                    <h2 style={{color:'white', marginBottom:20}}>User</h2>
+                    <button className="login-btn" onClick={() => setBootState('desktop')}>Sign In</button>
+                </div>
+            );
+
+            // RENDER: Desktop
+            return (
+                <div className="fill desktop" onClick={() => setStartOpen(false)}>
+                    
+                    {/* Window Layer */}
+                    {apps.map(app => (
+                        <Window 
+                            key={app.id} 
+                            app={{...app, onMinimize: minimizeApp}} 
+                            onClose={closeApp} 
+                            onFocus={() => setFocusedId(app.id)}
+                            isFocused={focusedId === app.id}
+                            openApps={apps} // Pass apps to Task Manager
+                        />
+                    ))}
+
+                    {/* Start Menu */}
+                    <div className="start-menu mica" style={{bottom: startOpen ? 60 : -700}} onClick={(e) => e.stopPropagation()}>
+                        <input type="text" className="start-search" placeholder="Search apps, settings, and documents" style={{width:'100%', padding:10, marginBottom:20, borderRadius:4, border:'1px solid #ddd'}} />
+                        <h4>Pinned</h4>
+                        <div className="app-grid">
+                            <div className="start-item" onClick={() => openApp('explorer')}>{ICONS.explorer}<span>Explorer</span></div>
+                            <div className="start-item" onClick={() => openApp('taskmgr')}>{ICONS.taskmgr}<span>Task Mgr</span></div>
+                            <div className="start-item" onClick={() => openApp('notepad')}>{ICONS.notepad}<span>Notepad</span></div>
+                            <div className="start-item" onClick={() => openApp('snip')}>{ICONS.snip}<span>Snipping</span></div>
+                        </div>
+                    </div>
+
+                    {/* Taskbar */}
+                    <div className="taskbar acrylic" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex" style={{gap:6}}>
+                            <div className="tb-icon" onClick={() => setStartOpen(!startOpen)}>{ICONS.start}</div>
+                            <div className={`tb-icon ${apps.find(a => a.type === 'explorer') ? 'running' : ''} ${focusedId && apps.find(a => a.id === focusedId && a.type === 'explorer') ? 'active' : ''}`} onClick={() => openApp('explorer')}>{ICONS.explorer}</div>
+                            <div className={`tb-icon ${apps.find(a => a.type === 'taskmgr') ? 'running' : ''} ${focusedId && apps.find(a => a.id === focusedId && a.type === 'taskmgr') ? 'active' : ''}`} onClick={() => openApp('taskmgr')}>{ICONS.taskmgr}</div>
+                            <div className={`tb-icon ${apps.find(a => a.type === 'notepad') ? 'running' : ''} ${focusedId && apps.find(a => a.id === focusedId && a.type === 'notepad') ? 'active' : ''}`} onClick={() => openApp('notepad')}>{ICONS.notepad}</div>
+                        </div>
+                        <div style={{position:'absolute', right:15, textAlign:'right', fontSize:12}}>
+                            <div>{time.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</div>
+                            <div style={{fontSize:11}}>{time.toLocaleDateString()}</div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
+
